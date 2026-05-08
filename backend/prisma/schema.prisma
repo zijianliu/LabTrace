@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  username  String   @unique
+  password  String
+  role      String   @default("TESTER")
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  samplesAsReceiver         Sample[]         @relation("SampleReceiver")
+  testRecords               TestRecord[]
+  reviewRecords             ReviewRecord[]
+  reports                   Report[]
+  samplesAsResponsibleTester Sample[]       @relation("ResponsibleTester")
+
+  @@map("users")
+}
+
+model Sample {
+  id                String       @id @default(uuid())
+  sampleCode        String       @unique
+  sampleName        String
+  sampleType        String
+  submissionUnit    String
+  submitter         String
+  receiverId        String?
+  testItems         String
+  status            String       @default("PENDING_RECEIPT")
+  priority          String       @default("NORMAL")
+  receivedAt        DateTime?
+  expectedCompleteAt DateTime?
+  responsibleTesterId String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  receiver            User?         @relation("SampleReceiver", fields: [receiverId], references: [id])
+  responsibleTester   User?         @relation("ResponsibleTester", fields: [responsibleTesterId], references: [id])
+  testRecords         TestRecord[]
+  reviewRecords       ReviewRecord[]
+  reports             Report[]
+  aiInterpretations   AIInterpretation[]
+  operationLogs       OperationLog[]
+
+  @@index([sampleCode])
+  @@index([status])
+  @@index([sampleType])
+  @@index([priority])
+  @@map("samples")
+}
+
+model TestRecord {
+  id            String   @id @default(uuid())
+  sampleId      String
+  testItem      String
+  testMethod    String?
+  testResult    String
+  testerId      String
+  testTime      DateTime @default(now())
+  remark        String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sample  Sample @relation(fields: [sampleId], references: [id], onDelete: Cascade)
+  tester  User   @relation(fields: [testerId], references: [id])
+
+  @@index([sampleId])
+  @@map("test_records")
+}
+
+model ReviewRecord {
+  id            String   @id @default(uuid())
+  sampleId      String
+  reviewerId    String
+  isPassed      Boolean
+  reviewTime    DateTime @default(now())
+  reason        String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sample    Sample @relation(fields: [sampleId], references: [id], onDelete: Cascade)
+  reviewer  User   @relation(fields: [reviewerId], references: [id])
+
+  @@index([sampleId])
+  @@map("review_records")
+}
+
+model Report {
+  id                String       @id @default(uuid())
+  reportCode        String       @unique
+  sampleId          String
+  conclusion        String?
+  resultSummary     String?
+  reviewComment     String?
+  status            String       @default("DRAFT")
+  attachmentPath    String?
+  attachmentName    String?
+  generatedAt       DateTime     @default(now())
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  generatedById     String?
+
+  sample        Sample @relation(fields: [sampleId], references: [id], onDelete: Cascade)
+  generatedBy   User?  @relation(fields: [generatedById], references: [id])
+
+  @@index([sampleId])
+  @@index([reportCode])
+  @@map("reports")
+}
+
+model AIInterpretation {
+  id                String   @id @default(uuid())
+  sampleId          String
+  resultSummary     String
+  abnormalIndicators String
+  possibleCauses    String
+  retestSuggestion  String
+  riskLevel         String
+  rawResponse       String?
+  createdAt         DateTime @default(now())
+
+  sample Sample @relation(fields: [sampleId], references: [id], onDelete: Cascade)
+
+  @@index([sampleId])
+  @@map("ai_interpretations")
+}
+
+model OperationLog {
+  id                String   @id @default(uuid())
+  sampleId          String
+  operation         String
+  operatorId        String?
+  fromStatus        String?
+  toStatus          String?
+  detail            String?
+  createdAt         DateTime @default(now())
+
+  sample Sample @relation(fields: [sampleId], references: [id], onDelete: Cascade)
+
+  @@index([sampleId])
+  @@map("operation_logs")
+}
